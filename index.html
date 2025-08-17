@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Krunal - Tools Hub</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: white;
+      background: linear-gradient(-45deg, #1e1e2f, #3a3a60, #23233b, #101018);
+      background-size: 400% 400%;
+      animation: gradientBG 12s ease infinite;
+    }
+    @keyframes gradientBG {
+      0% {background-position: 0% 50%;}
+      50% {background-position: 100% 50%;}
+      100% {background-position: 0% 50%;}
+    }
+    header {
+      text-align: center;
+      padding: 20px;
+      background: rgba(0,0,0,0.6);
+    }
+    nav {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      background: rgba(255,255,255,0.1);
+      padding: 10px;
+      border-radius: 10px;
+    }
+    nav button {
+      background: #222;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    nav button:hover {
+      background: #555;
+    }
+    .page {
+      display: none;
+      padding: 20px;
+      animation: fadeIn 0.5s ease;
+    }
+    .active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from {opacity: 0;}
+      to {opacity: 1;}
+    }
+    input, textarea {
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      margin: 5px 0;
+      width: 90%;
+    }
+    button.action {
+      background: teal;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌐 Krunal's Tools Hub</h1>
+    <p>All-in-One Tools at one place</p>
+  </header>
+
+  <nav>
+    <button onclick="openPage('calculator')">Calculator</button>
+    <button onclick="openPage('qr')">QR Generator</button>
+    <button onclick="openPage('compressor')">Text Compressor</button>
+    <button onclick="openPage('chat')">AI Chat</button>
+  </nav>
+
+  <!-- Calculator Page -->
+  <div id="calculator" class="page active">
+    <h2>🧮 Calculator</h2>
+    <input id="calcInput" placeholder="Enter calculation e.g. 2+2" />
+    <button class="action" onclick="calculate()">Calculate</button>
+    <p id="calcResult"></p>
+  </div>
+
+  <!-- QR Generator Page -->
+  <div id="qr" class="page">
+    <h2>📱 QR Code Generator</h2>
+    <input id="qrText" placeholder="Enter text or URL" />
+    <button class="action" onclick="generateQR()">Generate</button>
+    <div id="qrResult"></div>
+  </div>
+
+  <!-- Text Compressor Page -->
+  <div id="compressor" class="page">
+    <h2>📂 Text Compressor</h2>
+    <textarea id="textInput" rows="5" placeholder="Enter your text here"></textarea>
+    <button class="action" onclick="compressText()">Compress</button>
+    <p id="compressedText"></p>
+  </div>
+
+  <!-- Chat Page -->
+  <div id="chat" class="page">
+    <h2>💬 AI Chat (Demo)</h2>
+    <input id="chatInput" placeholder="Type something..." />
+    <button class="action" onclick="chatBot()">Send</button>
+    <div id="chatBox"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script>
+    // Navigation
+    function openPage(pageId) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById(pageId).classList.add("active");
+    }
+
+    // Calculator
+    function calculate() {
+      try {
+        let exp = document.getElementById("calcInput").value;
+        document.getElementById("calcResult").innerText = "Result: " + eval(exp);
+      } catch {
+        document.getElementById("calcResult").innerText = "Error in calculation!";
+      }
+    }
+
+    // QR Generator
+    function generateQR() {
+      let text = document.getElementById("qrText").value;
+      let qrDiv = document.getElementById("qrResult");
+      qrDiv.innerHTML = "";
+      QRCode.toCanvas(text, {width: 200}, function (err, canvas) {
+        if (err) qrDiv.innerText = "Error generating QR";
+        else qrDiv.appendChild(canvas);
+      });
+    }
+
+    // Text Compressor
+    function compressText() {
+      let text = document.getElementById("textInput").value;
+      let compressed = text.replace(/\s+/g, " ");
+      document.getElementById("compressedText").innerText = "Compressed: " + compressed;
+    }
+
+    // Simple ChatBot Demo
+    function chatBot() {
+      let input = document.getElementById("chatInput").value;
+      let chatBox = document.getElementById("chatBox");
+      let reply = "You said: " + input;
+      chatBox.innerHTML += `<p><b>User:</b> ${input}</p>`;
+      chatBox.innerHTML += `<p><b>Bot:</b> ${reply}</p>`;
+      document.getElementById("chatInput").value = "";
+    }
+  </script>
+</body>
+</html>
