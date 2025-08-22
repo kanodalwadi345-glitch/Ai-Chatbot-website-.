@@ -1,0 +1,82 @@
+// api/chat.js
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Only POST' });
+
+  // Basic rate limit (IP bucket in memory per lambda instance)
+  try {
+    const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress || 'anon';
+    globalThis._buckets ??= new Map();
+    const now = Date.now();
+    const bucket = globalThis._buckets.get(ip) || [];
+    const recent = bucket.filter(t => now - t < 15_000);
+    if (recent.length >= 6) return res.status(429).json({ error: 'Too many requests, slow down.' });
+    recent.push(now); globalThis._buckets.set(ip, recent);
+  } catch {}
+
+  const { messages = [], model } = req.body || {};
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return res.status(400).json({ error: 'Missing messages array' });
+  }
+
+  // Optional: lightweight moderation gate (recommended by OpenAI)
+  // Uses Moderation API (free). If it flags, we block.
+  const modCheck = await fetch('https://api.openai.com/v1/moderations', {
+    method: 'POST',
+    headers: {
+      'Content-Type':'application/json',
+      'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+    },
+    body: JSON.stringify({ model: 'omni-moderation-latest', input: messages.map(m=>m.content).join('\n\n') })
+  }).then(r=>r.json()).catch(()=>null);
+
+  if (modCheck?.results?.[0]?.flagged) {
+    return res.status(400).json({ error: 'Content flagged by moderation.' });
+  }
+
+  // Use Responses API (forward‑compatible) or fallback to Chat Completions
+  const useResponses = true;
+  try {
+    if (useResponses) {
+      const resp = await fetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: {
+          'Content-Type':'application/json',
+          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: model || process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+          input: [{ role: 'system', content: systemPrompt() }, ...messages],
+          // You can add JSON mode / tools later
+        })
+      });
+      const json = await resp.json();
+      // Responses API packs text in output_text for convenience
+      const output = json.output_text || json.content?.[0]?.text || json.choices?.[0]?.message?.content;
+      return res.status(200).json({ output, raw: json });
+    } else {
+      const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type':'application/json',
+          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: model || process.env.OPENAI_MODEL || 'gpt-4.1-mini',
+          messages: [{ role: 'system', content: systemPrompt() }, ...messages]
+        })
+      });
+      const json = await resp.json();
+      return res.status(200).json(json);
+    }
+  } catch (e) {
+    console.error('OpenAI error', e);
+    return res.status(500).json({ error: 'Upstream failure' });
+  }
+}
+
+function systemPrompt() {
+  return `You are SuperChat, a helpful, upbeat assistant.
+- Be concise, correct, and friendly.
+- Use bullet points for steps and keep code blocks minimal.
+- Refuse unsafe requests and suggest safer alternatives.`;
+}
